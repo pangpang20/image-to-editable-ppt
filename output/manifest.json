@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "issues": {
+    "6": {
+      "dir": "20261230002",
+      "date": "20261230",
+      "seq": 2,
+      "status": "succeeded",
+      "updated_at": "2026-12-30T22:31:54+08:00"
+    }
+  },
+  "tasks": [
+    {
+      "issue": 6,
+      "dir": "20261230002",
+      "status": "succeeded",
+      "updated_at": "2026-12-30T22:31:54+08:00"
+    }
+  ],
+  "updated_at": "2026-12-30T22:31:54+08:00"
+}
