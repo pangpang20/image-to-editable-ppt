@@ -24,11 +24,7 @@ def _sha256(path: Path) -> str:
 
 
 def _prefix_for(root: Path) -> str:
-    try:
-        relative = root.resolve().relative_to(Path.cwd().resolve())
-        return str(relative).replace(os.sep, "/")
-    except ValueError:
-        return root.name or "output"
+    return "output"
 
 
 def _whitelist_rel(rel: Path) -> bool:
@@ -262,6 +258,22 @@ def publish(
         "comments_posted": False,
         "pushed": False,
     }
+
+    def fail(error: str, reason: str, extra: dict[str, Any] | None = None) -> dict[str, Any]:
+        payload["ok"] = False
+        payload["error"] = error
+        payload["reason"] = reason
+        reply_reason = f"{error}: {reason}" if reason else error
+        failure_body = _reply_body(issue, dir_name, previews, "failed", failure_stage or "publish", reply_reason)
+        payload["reply_body"] = failure_body
+        if not no_reply and repo:
+            ok, detail = _post_comment(repo, issue, failure_body)
+            payload["comments_posted"] = ok
+            payload["comment_detail"] = detail
+        if extra:
+            payload.update(extra)
+        return payload
+
     if dry_run:
         return payload
     pending = _load_pending(pending_path)
@@ -283,16 +295,10 @@ def publish(
 
     fetch = _git(["fetch", "origin", branch], env=_git_env())
     if fetch.returncode != 0:
-        payload["ok"] = False
-        payload["error"] = "GIT_FETCH_FAILED"
-        payload["reason"] = (fetch.stderr or fetch.stdout).strip()[-300:]
-        return payload
+        return fail("GIT_FETCH_FAILED", (fetch.stderr or fetch.stdout).strip()[-300:])
     base_ref = _git(["rev-parse", "--verify", f"origin/{branch}"], env=_git_env())
     if base_ref.returncode != 0:
-        payload["ok"] = False
-        payload["error"] = "BASE_NOT_FOUND"
-        payload["reason"] = (base_ref.stderr or base_ref.stdout).strip()[-300:]
-        return payload
+        return fail("BASE_NOT_FOUND", (base_ref.stderr or base_ref.stdout).strip()[-300:])
     base_sha = base_ref.stdout.strip()
     signature = _signature(plan)
     candidate = ""
@@ -338,13 +344,10 @@ def publish(
             if len(parts) >= 2:
                 managed_dirs.add(f"{prefix}/{parts[0]}" if prefix and prefix != "." else parts[0])
         file_map = dict(whitelist_files(root))
-        items = [(item["path"], file_map[item["path"]]) for item in changed]
+        items = [(item["path"], file_map[item["path"]]) for item in plan]
         candidate, error = _build_commit(root, base_sha, message, items, managed_dirs)
         if candidate is None:
-            payload["ok"] = False
-            payload["error"] = error.split(":", 1)[0]
-            payload["reason"] = error
-            return payload
+            return fail(error.split(":", 1)[0], error)
         if not candidate:
             for item in plan:
                 hashes[item["path"]] = item["sha256"]
@@ -358,16 +361,10 @@ def publish(
             return payload
         diff = _git(["diff", "--name-only", base_sha, candidate], env=_git_env())
         if diff.returncode != 0:
-            payload["ok"] = False
-            payload["error"] = "GIT_DIFF_FAILED"
-            payload["reason"] = (diff.stderr or diff.stdout).strip()[-300:]
-            return payload
+            return fail("GIT_DIFF_FAILED", (diff.stderr or diff.stdout).strip()[-300:])
         bad_paths = [line.strip() for line in diff.stdout.splitlines() if line.strip() and not _display_allowed(line.strip(), prefix)]
         if bad_paths:
-            payload["ok"] = False
-            payload["error"] = "WHITELIST_VIOLATION"
-            payload["reason"] = ", ".join(bad_paths[:10])
-            return payload
+            return fail("WHITELIST_VIOLATION", ", ".join(bad_paths[:10]))
 
     pending_path.write_text(
         json.dumps(
@@ -386,11 +383,11 @@ def publish(
     )
     push = _git(["push", "origin", f"{candidate}:refs/heads/{branch}"], env=_git_env())
     if push.returncode != 0:
-        payload["ok"] = False
-        payload["error"] = "GIT_PUSH_FAILED"
-        payload["reason"] = (push.stderr or push.stdout).strip()[-300:]
-        payload["pending_commit"] = candidate
-        return payload
+        return fail(
+            "GIT_PUSH_FAILED",
+            (push.stderr or push.stdout).strip()[-300:],
+            {"pending_commit": candidate},
+        )
     _clear_pending(pending_path)
     payload["pushed"] = True
     payload["commit"] = candidate
