@@ -339,6 +339,8 @@ def _pipeline(
                     "missing_models": converted.get("missing_models") or missing_models,
                     "upstream_version": converted.get("upstream_version"),
                     "upstream_commit": converted.get("upstream_commit"),
+                    "ocr_engine": converted.get("ocr_engine"),
+                    "text_elements": converted.get("text_elements"),
                 }
             )
             events.append(

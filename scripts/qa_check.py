@@ -157,6 +157,7 @@ def check_pptx(path: str, expected_pages: int | None, preview_dir: str | None) -
     content_issues: list[str] = []
     non_picture_count = 0
     picture_count = 0
+    text_count = 0
     picture_coverages: list[dict[str, Any]] = []
     slide_width = prs.slide_width or 1
     slide_height = prs.slide_height or 1
@@ -170,12 +171,15 @@ def check_pptx(path: str, expected_pages: int | None, preview_dir: str | None) -
             content_issues.append(f"slide {index} has no shapes")
             continue
         slide_non_picture = 0
+        slide_picture = 0
+        slide_text = 0
         picture_rects: list[tuple[float, float, float, float]] = []
         for shape in shapes:
             shape_type = getattr(shape, "shape_type", None)
             is_picture = shape_type == 13
             if is_picture:
                 picture_count += 1
+                slide_picture += 1
                 left_px = max(0.0, float(shape.left))
                 top_px = max(0.0, float(shape.top))
                 right_px = min(float(slide_width), float(shape.left + shape.width))
@@ -185,6 +189,13 @@ def check_pptx(path: str, expected_pages: int | None, preview_dir: str | None) -
             else:
                 non_picture_count += 1
                 slide_non_picture += 1
+                if (
+                    getattr(shape, "has_text_frame", False)
+                    and shape.has_text_frame
+                    and shape.text_frame.text.strip()
+                ):
+                    text_count += 1
+                    slide_text += 1
             left_in = shape.left / 914400.0
             top_in = shape.top / 914400.0
             right_in = (shape.left + shape.width) / 914400.0
@@ -208,9 +219,12 @@ def check_pptx(path: str, expected_pages: int | None, preview_dir: str | None) -
             content_issues.append(f"slide {index} picture coverage {coverage:.2f} >= {FULL_SLIDE_PICTURE_COVERAGE:.2f} (full-slide image coverage)")
         if slide_non_picture == 0:
             content_issues.append(f"slide {index} has no non-picture editable elements")
+        if slide_picture > 0 and slide_text == 0:
+            content_issues.append(f"slide {index} has {slide_picture} picture components but no native text boxes with text")
     checks["content"] = {
         "issues": content_issues,
         "editable_elements": non_picture_count,
+        "text_elements": text_count,
         "picture_elements": picture_count,
         "picture_coverage": picture_coverages,
     }

@@ -217,6 +217,7 @@ def _render_report_md(report: dict[str, Any]) -> str:
         content = checks.get("content") or {}
         if content:
             lines.append(f"- 可编辑元素数：{content.get('editable_elements', 0)}")
+            lines.append(f"- 原生文本框数：{content.get('text_elements', 0)}")
             lines.append(f"- 图片元素数：{content.get('picture_elements', 0)}")
         preview_info = checks.get("preview") or {}
         if preview_info:
@@ -235,6 +236,10 @@ def _render_report_md(report: dict[str, Any]) -> str:
             lines.append(f"- 转换引擎：{engine}")
         if isinstance(extra, dict) and extra.get("degraded") is not None:
             lines.append(f"- 是否降级：{extra.get('degraded')}")
+        if isinstance(extra, dict) and extra.get("ocr_engine"):
+            lines.append(f"- OCR 引擎：{extra.get('ocr_engine')}")
+        if isinstance(extra, dict) and extra.get("text_elements") is not None:
+            lines.append(f"- 原生文本框数：{extra.get('text_elements')}")
         if isinstance(extra, dict) and extra.get("missing_models"):
             lines.append(f"- 缺失模型配置：{', '.join(extra.get('missing_models') or [])}")
         if isinstance(env_info, dict):
