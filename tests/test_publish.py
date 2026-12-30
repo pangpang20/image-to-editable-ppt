@@ -194,6 +194,96 @@ class PublishTest(unittest.TestCase):
                 2,
             )
 
+    def test_incremental_publish_preserves_existing_files(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            remote, seed, out = make_repo(Path(tmp))
+            args = [
+                str(ROOT / "scripts" / "publish.py"),
+                "--branch",
+                "main",
+                "--issue",
+                "1",
+                "--output-root",
+                "output",
+                "--message",
+                "chore: publish output",
+                "--no-reply",
+                "--json-out",
+            ]
+            first = run_script(*args, cwd=seed)
+            self.assertEqual(first.returncode, 0, first.stderr)
+            self.assertTrue(json.loads(first.stdout)["pushed"])
+            (out / "extra.pptx").write_bytes(b"extra-content")
+            second = run_script(*args, cwd=seed)
+            self.assertEqual(second.returncode, 0, second.stderr)
+            self.assertTrue(json.loads(second.stdout)["pushed"])
+            names = set(
+                git(Path(tmp), "--git-dir", str(remote), "ls-tree", "-r", "--name-only", "main").splitlines()
+            )
+            self.assertIn("output/20261230001/pptx/deck.pptx", names)
+            self.assertIn("output/20261230001/pptx/extra.pptx", names)
+            self.assertNotIn("app.py", names)
+
+    def test_push_failure_attempts_failure_reply_without_auth(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            remote, seed, _ = make_repo(Path(tmp))
+            hook = remote / "hooks" / "pre-receive"
+            hook.write_text("#!/bin/sh\nexit 1\n", encoding="utf-8")
+            hook.chmod(0o755)
+            proc = run_script(
+                str(ROOT / "scripts" / "publish.py"),
+                "--branch",
+                "main",
+                "--issue",
+                "1",
+                "--output-root",
+                "output",
+                "--repo",
+                "pangpang20/image-to-editable-ppt",
+                "--message",
+                "chore: publish output",
+                "--json-out",
+                cwd=seed,
+                env={"GITHUB_TOKEN": "", "GH_TOKEN": ""},
+            )
+            self.assertNotEqual(proc.returncode, 0)
+            payload = json.loads(proc.stdout)
+            self.assertEqual(payload["error"], "GIT_PUSH_FAILED")
+            self.assertFalse(payload["comments_posted"])
+            self.assertEqual(payload["comment_detail"], "AUTH_MISSING")
+            self.assertIn("处理失败", payload["reply_body"])
+            self.assertIn("失败阶段：publish", payload["reply_body"])
+            self.assertIn("GIT_PUSH_FAILED", payload["reply_body"])
+
+    def test_non_output_root_still_publishes_under_output_prefix(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            remote, seed, _ = make_repo(Path(tmp))
+            alt = Path(tmp) / "outroot" / "20261230001" / "pptx"
+            alt.mkdir(parents=True)
+            (alt / "custom.pptx").write_bytes(b"custom-deck")
+            proc = run_script(
+                str(ROOT / "scripts" / "publish.py"),
+                "--branch",
+                "main",
+                "--issue",
+                "1",
+                "--output-root",
+                "../outroot",
+                "--message",
+                "chore: publish output",
+                "--no-reply",
+                "--json-out",
+                cwd=seed,
+            )
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            payload = json.loads(proc.stdout)
+            self.assertTrue(payload["pushed"])
+            names = set(
+                git(Path(tmp), "--git-dir", str(remote), "ls-tree", "-r", "--name-only", "main").splitlines()
+            )
+            self.assertIn("output/20261230001/pptx/custom.pptx", names)
+            self.assertFalse(any(name.startswith("outroot/") for name in names))
+
 
 if __name__ == "__main__":
     unittest.main()
