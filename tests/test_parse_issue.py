@@ -109,7 +109,7 @@ class ParseIssueTest(unittest.TestCase):
             self.assertEqual(list(Path(tmp).iterdir()), [])
 
     def test_private_ip_on_trusted_host_is_blocked(self):
-        infos = [(parse_mod.socket.AF_INET, parse_mod.socket.SOCK_STREAM, 6, "", ("10.0.0.5", 0))]
+        infos = [(parse_mod.socket.AF_INET, parse_mod.socket.SOCK_STREAM, 6, "", ("127.0.0.1", 0))]
         with mock.patch.object(parse_mod.socket, "getaddrinfo", return_value=infos):
             self.assertEqual(parse_mod._validate_remote("https://github.com/a.png"), "blocked_ip")
 
