@@ -7,6 +7,7 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 import urllib.request
 from pathlib import Path
 from typing import Any
@@ -30,6 +31,14 @@ def _prefix_for(root: Path) -> str:
         return root.name or "output"
 
 
+def _whitelist_rel(rel: Path) -> bool:
+    if any(part.startswith(".") for part in rel.parts):
+        return False
+    if len(rel.parts) == 1:
+        return rel.name == "manifest.json"
+    return bool(TASK_DIR_RE.match(rel.parts[0]))
+
+
 def whitelist_files(output_root: Path) -> list[tuple[str, Path]]:
     prefix = _prefix_for(output_root)
     result: list[tuple[str, Path]] = []
@@ -39,12 +48,7 @@ def whitelist_files(output_root: Path) -> list[tuple[str, Path]]:
         if not path.is_file():
             continue
         rel = path.relative_to(output_root)
-        if any(part.startswith(".") for part in rel.parts):
-            continue
-        if len(rel.parts) == 1:
-            if rel.name != "manifest.json":
-                continue
-        elif not TASK_DIR_RE.match(rel.parts[0]):
+        if not _whitelist_rel(rel):
             continue
         display = f"{prefix}/{rel.as_posix()}" if prefix and prefix != "." else rel.as_posix()
         result.append((display, path))
@@ -123,8 +127,105 @@ def _post_comment(repo: str, issue: int, body: str) -> tuple[bool, str]:
         return False, f"COMMENT_FAILED:{exc}"
 
 
-def _git(args: list[str]) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(["git", *args], capture_output=True, text=True)
+def _git(args: list[str], env: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(["git", *args], capture_output=True, text=True, env=env)
+
+
+def _git_env(extra: dict[str, str] | None = None) -> dict[str, str]:
+    env = os.environ.copy()
+    author_name = env.get("GIT_AUTHOR_NAME") or env.get("BOT_USERNAME") or "grape-agent"
+    author_email = env.get("GIT_AUTHOR_EMAIL") or f"{author_name}@noreply.git.com"
+    committer_name = env.get("GIT_COMMITTER_NAME") or author_name
+    committer_email = env.get("GIT_COMMITTER_EMAIL") or author_email
+    env.setdefault("GIT_AUTHOR_NAME", author_name)
+    env.setdefault("GIT_AUTHOR_EMAIL", author_email)
+    env.setdefault("GIT_COMMITTER_NAME", committer_name)
+    env.setdefault("GIT_COMMITTER_EMAIL", committer_email)
+    if extra:
+        env.update(extra)
+    return env
+
+
+def _display_allowed(display: str, prefix: str) -> bool:
+    rel_text = display
+    if prefix and prefix != ".":
+        if not display.startswith(prefix + "/"):
+            return False
+        rel_text = display[len(prefix) + 1:]
+    return _whitelist_rel(Path(rel_text))
+
+
+def _build_commit(
+    root: Path,
+    base_sha: str,
+    message: str,
+    items: list[tuple[str, Path]],
+    managed_dirs: set[str],
+) -> tuple[str | None, str]:
+    env_base = _git_env()
+    with tempfile.TemporaryDirectory(prefix="publish-index-") as index_dir:
+        index_env = dict(env_base)
+        index_env["GIT_INDEX_FILE"] = str(Path(index_dir) / "index")
+        read = _git(["read-tree", base_sha], env=index_env)
+        if read.returncode != 0:
+            return None, f"GIT_READ_TREE_FAILED:{read.stderr.strip()[-300:]}"
+        for display, path in items:
+            blob = _git(["hash-object", "-w", "--", str(path)], env=env_base)
+            if blob.returncode != 0:
+                return None, f"GIT_HASH_OBJECT_FAILED:{blob.stderr.strip()[-300:]}"
+            blob_oid = blob.stdout.strip()
+            update = _git(
+                ["update-index", "--add", "--cacheinfo", f"100644,{blob_oid},{display}"],
+                env=index_env,
+            )
+            if update.returncode != 0:
+                return None, f"GIT_UPDATE_INDEX_FAILED:{update.stderr.strip()[-300:]}"
+        local_displays = {display for display, _ in items}
+        if managed_dirs:
+            listed = _git(["ls-tree", "-r", "--name-only", base_sha], env=env_base)
+            if listed.returncode != 0:
+                return None, f"GIT_LS_TREE_FAILED:{listed.stderr.strip()[-300:]}"
+            for base_path in listed.stdout.splitlines():
+                base_path = base_path.strip()
+                if not base_path or base_path in local_displays:
+                    continue
+                if any(base_path.startswith(prefix + "/") for prefix in managed_dirs):
+                    _git(["update-index", "--force-remove", "--", base_path], env=index_env)
+        write_tree = _git(["write-tree"], env=index_env)
+        if write_tree.returncode != 0:
+            return None, f"GIT_WRITE_TREE_FAILED:{write_tree.stderr.strip()[-300:]}"
+        tree_sha = write_tree.stdout.strip()
+    base_tree = _git(["rev-parse", f"{base_sha}^{{tree}}"], env=env_base)
+    if base_tree.returncode != 0:
+        return None, f"GIT_BASE_TREE_FAILED:{base_tree.stderr.strip()[-300:]}"
+    if tree_sha == base_tree.stdout.strip():
+        return "", ""
+    commit = _git(["commit-tree", tree_sha, "-p", base_sha, "-m", message], env=env_base)
+    if commit.returncode != 0:
+        return None, f"GIT_COMMIT_FAILED:{commit.stderr.strip()[-300:]}"
+    return commit.stdout.strip(), ""
+
+
+def _load_pending(path: Path) -> dict[str, Any]:
+    if not path.is_file():
+        return {}
+    try:
+        loaded = json.loads(path.read_text(encoding="utf-8"))
+        return loaded if isinstance(loaded, dict) else {}
+    except Exception:
+        return {}
+
+
+def _clear_pending(path: Path) -> None:
+    try:
+        path.unlink()
+    except FileNotFoundError:
+        pass
+
+
+def _signature(plan: list[dict[str, Any]]) -> str:
+    payload = [(item["path"], item["sha256"]) for item in plan]
+    return hashlib.sha256(json.dumps(payload, sort_keys=True).encode("utf-8")).hexdigest()
 
 
 def publish(
@@ -143,6 +244,7 @@ def publish(
 ) -> dict[str, Any]:
     root = Path(output_root)
     hashes_path = root / ".publish-hashes.json"
+    pending_path = root / ".publish-pending.json"
     plan, hashes = build_plan(root, hashes_path)
     changed = [item for item in plan if not item["unchanged"]]
     reply_body = _reply_body(issue, dir_name, previews, status, failure_stage, failure_reason)
@@ -162,32 +264,136 @@ def publish(
     }
     if dry_run:
         return payload
-    if not changed:
+    pending = _load_pending(pending_path)
+    if pending and pending.get("branch") == branch:
+        pending_commit = str(pending.get("commit") or "")
+        commit_exists = pending_commit and _git(["cat-file", "-e", f"{pending_commit}^{{commit}}"]).returncode == 0
+        if not commit_exists:
+            pending = {}
+            _clear_pending(pending_path)
+    else:
+        pending = {}
+    if not changed and not pending:
         payload["message"] = "no changed files under whitelist"
         if not no_reply and repo:
             ok, detail = _post_comment(repo, issue, reply_body)
             payload["comments_posted"] = ok
             payload["comment_detail"] = detail
         return payload
-    add = _git(["add", "--", *[item["path"] for item in changed]])
-    if add.returncode != 0:
+
+    fetch = _git(["fetch", "origin", branch], env=_git_env())
+    if fetch.returncode != 0:
         payload["ok"] = False
-        payload["error"] = "GIT_ADD_FAILED"
-        payload["reason"] = add.stderr.strip()[-300:]
+        payload["error"] = "GIT_FETCH_FAILED"
+        payload["reason"] = (fetch.stderr or fetch.stdout).strip()[-300:]
         return payload
-    commit = _git(["commit", "-m", message])
-    if commit.returncode != 0:
+    base_ref = _git(["rev-parse", "--verify", f"origin/{branch}"], env=_git_env())
+    if base_ref.returncode != 0:
         payload["ok"] = False
-        payload["error"] = "GIT_COMMIT_FAILED"
-        payload["reason"] = (commit.stderr or commit.stdout).strip()[-300:]
+        payload["error"] = "BASE_NOT_FOUND"
+        payload["reason"] = (base_ref.stderr or base_ref.stdout).strip()[-300:]
         return payload
-    push = _git(["push", "origin", f"HEAD:{branch}"])
+    base_sha = base_ref.stdout.strip()
+    signature = _signature(plan)
+    candidate = ""
+
+    if pending:
+        pending_commit = str(pending.get("commit") or "")
+        ancestor = _git(["merge-base", "--is-ancestor", pending_commit, base_sha], env=_git_env())
+        if ancestor.returncode == 0:
+            for item in plan:
+                hashes[item["path"]] = item["sha256"]
+            hashes_path.write_text(json.dumps(hashes, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+            _clear_pending(pending_path)
+            payload["pushed"] = True
+            payload["commit"] = pending_commit
+            payload["message"] = "pending publish already on remote"
+            if not no_reply and repo:
+                ok, detail = _post_comment(repo, issue, reply_body)
+                payload["comments_posted"] = ok
+                payload["comment_detail"] = detail
+            return payload
+        if pending.get("base") == base_sha and pending.get("signature") == signature:
+            candidate = pending_commit
+        else:
+            _clear_pending(pending_path)
+
+    if not candidate:
+        if not changed:
+            payload["message"] = "no changed files under whitelist"
+            if not no_reply and repo:
+                ok, detail = _post_comment(repo, issue, reply_body)
+                payload["comments_posted"] = ok
+                payload["comment_detail"] = detail
+            return payload
+        prefix = _prefix_for(root)
+        managed_dirs: set[str] = set()
+        for display, _ in whitelist_files(root):
+            rel_text = display
+            if prefix and prefix != ".":
+                if not display.startswith(prefix + "/"):
+                    continue
+                rel_text = display[len(prefix) + 1:]
+            parts = Path(rel_text).parts
+            if len(parts) >= 2:
+                managed_dirs.add(f"{prefix}/{parts[0]}" if prefix and prefix != "." else parts[0])
+        file_map = dict(whitelist_files(root))
+        items = [(item["path"], file_map[item["path"]]) for item in changed]
+        candidate, error = _build_commit(root, base_sha, message, items, managed_dirs)
+        if candidate is None:
+            payload["ok"] = False
+            payload["error"] = error.split(":", 1)[0]
+            payload["reason"] = error
+            return payload
+        if not candidate:
+            for item in plan:
+                hashes[item["path"]] = item["sha256"]
+            hashes_path.write_text(json.dumps(hashes, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+            _clear_pending(pending_path)
+            payload["message"] = "already up to date on remote"
+            if not no_reply and repo:
+                ok, detail = _post_comment(repo, issue, reply_body)
+                payload["comments_posted"] = ok
+                payload["comment_detail"] = detail
+            return payload
+        diff = _git(["diff", "--name-only", base_sha, candidate], env=_git_env())
+        if diff.returncode != 0:
+            payload["ok"] = False
+            payload["error"] = "GIT_DIFF_FAILED"
+            payload["reason"] = (diff.stderr or diff.stdout).strip()[-300:]
+            return payload
+        bad_paths = [line.strip() for line in diff.stdout.splitlines() if line.strip() and not _display_allowed(line.strip(), prefix)]
+        if bad_paths:
+            payload["ok"] = False
+            payload["error"] = "WHITELIST_VIOLATION"
+            payload["reason"] = ", ".join(bad_paths[:10])
+            return payload
+
+    pending_path.write_text(
+        json.dumps(
+            {
+                "branch": branch,
+                "base": base_sha,
+                "commit": candidate,
+                "signature": signature,
+                "updated_at": "pending",
+            },
+            ensure_ascii=False,
+            indent=2,
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    push = _git(["push", "origin", f"{candidate}:refs/heads/{branch}"], env=_git_env())
     if push.returncode != 0:
         payload["ok"] = False
         payload["error"] = "GIT_PUSH_FAILED"
         payload["reason"] = (push.stderr or push.stdout).strip()[-300:]
+        payload["pending_commit"] = candidate
         return payload
+    _clear_pending(pending_path)
     payload["pushed"] = True
+    payload["commit"] = candidate
     for item in plan:
         hashes[item["path"]] = item["sha256"]
     hashes_path.write_text(json.dumps(hashes, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
