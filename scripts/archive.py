@@ -169,7 +169,7 @@ def archive(
     _write_json(report_path, report)
     files = []
     for path in sorted(task_dir.rglob("*")):
-        if path.is_file():
+        if path.is_file() and path.name != "manifest.json":
             files.append(
                 {
                     "path": str(path.relative_to(task_dir)),
