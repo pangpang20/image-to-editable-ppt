@@ -1,0 +1,62 @@
+name: issue-to-ppt
+version: 1.0.0
+description: Grape Loop state machine for converting Issue image attachments into editable PPTX artifacts published to main.
+trigger:
+  event: issue
+  requires:
+    - image_attachment
+stages:
+  - id: received
+    agent: issue-to-ppt-orchestrator
+    next: parsed
+  - id: parsed
+    agent: issue-receiver
+    command: python3 scripts/parse_issue.py --body {body_file} --download-dir {download_dir} --json-out
+    on_failure: reply_comment
+    next: converted
+  - id: converted
+    agent: image-converter
+    command: python3 scripts/convert.py --images {image_paths} --output {pptx} --json-out
+    retry:
+      max_attempts: 2
+      backoff_seconds: 5
+    on_failure: reply_comment
+    next: qa
+  - id: qa
+    agent: ppt-qa
+    command: python3 scripts/qa_check.py --pptx {pptx} --expected-pages {expected_pages} --preview-dir {preview_dir} --json-out
+    retry:
+      max_attempts: 2
+      backoff_seconds: 5
+      retry_stage: converted
+    on_failure: archive_failed
+    next: archived
+  - id: archived
+    agent: ppt-publisher
+    command: python3 scripts/archive.py --issue {issue} --date {date} --seq {seq} --output-root output --pptx {pptx} --preview {previews} --json-out
+    next: published
+  - id: published
+    agent: ppt-publisher
+    command: python3 scripts/publish.py --repo {repo} --issue {issue} --output-root output --json-out
+    dry_run_command: python3 scripts/publish.py --dry-run --repo {repo} --issue {issue} --output-root output --json-out
+    constraints:
+      whitelist:
+        - output/YYYYMMDDNNN/**
+        - output/manifest.json
+      create_pr: false
+      target_branch: main
+    on_failure: reply_comment
+    next: done
+failure_stages:
+  - parse
+  - convert
+  - qa
+  - archive
+  - publish
+artifacts:
+  - output/YYYYMMDDNNN/originals/
+  - output/YYYYMMDDNNN/pptx/
+  - output/YYYYMMDDNNN/previews/
+  - output/YYYYMMDDNNN/report.json
+  - output/YYYYMMDDNNN/manifest.json
+  - output/manifest.json
