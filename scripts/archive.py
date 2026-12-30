@@ -119,6 +119,18 @@ def archive(
     originals_dir = task_dir / "originals"
     pptx_dir = task_dir / "pptx"
     previews_dir = task_dir / "previews"
+    if reused:
+        for entry in sorted(task_dir.iterdir()):
+            if entry.name in {"originals", "pptx", "previews"}:
+                if entry.is_dir() and not entry.is_symlink():
+                    shutil.rmtree(entry)
+                else:
+                    entry.unlink()
+            elif entry.name not in {"report.json", "manifest.json"}:
+                if entry.is_dir() and not entry.is_symlink():
+                    shutil.rmtree(entry)
+                else:
+                    entry.unlink()
     for sub in (originals_dir, pptx_dir, previews_dir):
         sub.mkdir(parents=True, exist_ok=True)
     copied_originals = _copy_into(originals, originals_dir)

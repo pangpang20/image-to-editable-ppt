@@ -119,6 +119,60 @@ class ArchiveTest(unittest.TestCase):
                 Path(json.loads(second.stdout)["dir"]).name, "20261230002"
             )
 
+    def test_reuse_removes_stale_artifacts_and_rebuilds_manifest(self):
+        page_a = "tests/fixtures/images/page_a.png"
+        page_b = "tests/fixtures/images/page_b.png"
+        with tempfile.TemporaryDirectory() as tmp:
+            first = run_script(
+                "scripts/archive.py",
+                "--issue",
+                "1",
+                "--date",
+                "20261230",
+                "--seq",
+                "1",
+                "--output-root",
+                tmp,
+                "--original",
+                page_a,
+                "--original",
+                page_b,
+                "--preview",
+                page_a,
+                "--preview",
+                page_b,
+                "--json-out",
+            )
+            self.assertEqual(first.returncode, 0, first.stderr)
+            task_dir = Path(json.loads(first.stdout)["dir"])
+            self.assertTrue((task_dir / "originals" / "page_b.png").is_file())
+            self.assertTrue((task_dir / "previews" / "page_b.png").is_file())
+            second = run_script(
+                "scripts/archive.py",
+                "--issue",
+                "1",
+                "--date",
+                "20261230",
+                "--seq",
+                "1",
+                "--output-root",
+                tmp,
+                "--original",
+                page_a,
+                "--preview",
+                page_a,
+                "--json-out",
+            )
+            self.assertEqual(second.returncode, 0, second.stderr)
+            payload = json.loads(second.stdout)
+            self.assertTrue(payload["reused"])
+            self.assertFalse((task_dir / "originals" / "page_b.png").exists())
+            self.assertFalse((task_dir / "previews" / "page_b.png").exists())
+            manifest = json.loads((task_dir / "manifest.json").read_text(encoding="utf-8"))
+            paths = [entry["path"] for entry in manifest["files"]]
+            self.assertFalse(any("page_b" in path for path in paths))
+            self.assertIn("originals/page_a.png", paths)
+
 
 if __name__ == "__main__":
     unittest.main()
