@@ -107,10 +107,10 @@ def _pipeline(
         preview_dir = build_dir / "previews"
         rc, qa, stderr = _run("qa_check.py", ["--pptx", str(pptx_path), "--expected-pages", str(pages), "--preview-dir", str(preview_dir), "--json-out"])
         if rc != 0 or not qa.get("ok"):
-            detail_stage = qa.get("failure_stage") or "qa"
+            detail_stage = qa.get("failure_stage") or "open"
             reason = qa.get("reason") or stderr.strip() or "qa failed"
             events.append(_event("qa", "failed", "", failure_stage=detail_stage, failure_reason=str(reason)))
-            return {"status": "failed", "failure_stage": detail_stage, "failure_reason": str(reason), "events": events, "pages": pages, "published": False, "archive_dir": "", "pptx": str(pptx_path)}
+            return {"status": "failed", "failure_stage": "qa", "failure_detail": detail_stage, "failure_reason": str(reason), "events": events, "pages": pages, "published": False, "archive_dir": "", "pptx": str(pptx_path)}
 
         if fail_stage == "archive":
             events.append(_event("archived", "failed", "", failure_stage="archive", failure_reason="simulated archive failure"))
@@ -222,7 +222,8 @@ def _default_scenarios(output_root: Path, repo: str) -> dict[str, Any]:
     failure = {
         "name": "failure",
         "status": "failed",
-        "failure_stage": qa_payload.get("failure_stage") or "qa",
+        "failure_stage": "qa",
+        "failure_detail": qa_payload.get("failure_stage") or "open",
         "failure_reason": qa_payload.get("reason") or stderr.strip(),
         "events": events,
         "pages": 1,
