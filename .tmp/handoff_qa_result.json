@@ -1,0 +1,40 @@
+{
+  "status": "ok",
+  "seq": 357969,
+  "agent": "qa",
+  "mode": "event-driven",
+  "async": true,
+  "reused": false,
+  "superseded_old": [],
+  "source_seq": 357767,
+  "dispatched": true,
+  "handoff_result": "ok",
+  "items": [
+    {
+      "seq": 357969,
+      "status": "dispatched",
+      "reason": ""
+    }
+  ],
+  "summary": {
+    "dispatched": 1,
+    "queued": 0,
+    "cancelled": 0,
+    "failed": 0
+  },
+  "handoff_seq": 357969,
+  "event": {
+    "seq": 357969,
+    "status": "running",
+    "agent": "qa",
+    "issue_id": "#5"
+  },
+  "downstream": {
+    "seq": 357969,
+    "status": "running",
+    "agent": "qa",
+    "issue_id": "#5"
+  },
+  "command": "a2a handoff",
+  "idempotency_key": "issue-5-coding-to-qa-20261230-01"
+}

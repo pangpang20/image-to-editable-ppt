@@ -1,0 +1,141 @@
+{
+ "agent": "qa",
+ "source_event_seq": 357767,
+ "idempotency_key": "issue-5-coding-to-qa-20261230-01",
+ "payload": {
+  "repository": "pangpang20/image-to-editable-ppt",
+  "repo": "pangpang20/image-to-editable-ppt",
+  "account": "pangpang20",
+  "issue_number": 5,
+  "pr_number": 0,
+  "from_agent": "coding",
+  "to_agent": "qa",
+  "branch": "feat/issue-5",
+  "task_id": "t_4b16ee06690a",
+  "task_dir": "output/20261230001",
+  "context": "Issue #5 三张图片已按上传顺序转换为单个 3 页可编辑 PPTX 并完成归档与本地 QA。请执行 Validator 质量校验；通过后由 Validator 交接 Releaser(sre) 发布 main 并回复 Issue。",
+  "outputs": {
+   "pptx": "output/20261230001/result.pptx",
+   "previews": [
+    "output/20261230001/preview/slide_001.png",
+    "output/20261230001/preview/slide_002.png",
+    "output/20261230001/preview/slide_003.png"
+   ],
+   "report": "output/20261230001/report.md",
+   "manifest": "output/20261230001/manifest.json",
+   "global_manifest": "output/manifest.json",
+   "inputs": [
+    "output/20261230001/input/image_001.jpg",
+    "output/20261230001/input/image_002.jpg",
+    "output/20261230001/input/image_003.jpg"
+   ]
+  },
+  "expected_pages": 3,
+  "order": [
+   {
+    "slide": 1,
+    "source": "image_001.jpg",
+    "original_attachment": "Snipaste_2026-12-28_16-41-44",
+    "note": "source: image_001.jpg"
+   },
+   {
+    "slide": 2,
+    "source": "image_002.jpg",
+    "original_attachment": "Snipaste_2026-12-28_16-41-58",
+    "note": "source: image_002.jpg"
+   },
+   {
+    "slide": 3,
+    "source": "image_003.jpg",
+    "original_attachment": "Snipaste_2026-12-28_16-42-17",
+    "note": "source: image_003.jpg"
+   }
+  ],
+  "qa": {
+   "ok": true,
+   "pages": 3,
+   "failure_stage": "",
+   "reason": "",
+   "editable_elements": 339,
+   "picture_elements": 68,
+   "picture_coverage": [
+    {
+     "slide": 1,
+     "coverage": 0.2634,
+     "pictures": 24
+    },
+    {
+     "slide": 2,
+     "coverage": 0.2182,
+     "pictures": 20
+    },
+    {
+     "slide": 3,
+     "coverage": 0.1604,
+     "pictures": 24
+    }
+   ],
+   "overflow": [],
+   "preview_renderer": "pil_pptx_layered",
+   "warnings": [
+    "libreoffice_unavailable:pil_pptx_layered_fallback"
+   ]
+  },
+  "engine": "fallback (image2editable layered reconstruction)",
+  "ocr_engine": "paddleocr",
+  "degraded": true,
+  "degraded_reason": "torch_missing;runtime_models_missing:SAM2_MODEL,LAMA_MODEL,GROUNDING_DINO_MODEL;tesseract_missing;libreoffice_missing",
+  "missing_models": [
+   "SAM2_MODEL",
+   "LAMA_MODEL",
+   "GROUNDING_DINO_MODEL"
+  ],
+  "preview_note": "环境未安装 LibreOffice，预览由 PIL 基于最终 PPTX 对象渲染（结构+外观近似），QA 结果中 renderer=pil_pptx_layered。",
+  "slide_stats": [
+   {
+    "page": 1,
+    "source": "image_001.jpg",
+    "original_attachment": "Snipaste_2026-12-28_16-41-44",
+    "note": "source: image_001.jpg",
+    "textboxes": 18,
+    "text_chars": 138,
+    "shapes": 28,
+    "lines": 32,
+    "pictures": 24,
+    "native_editable": 79,
+    "picture_coverage": 0.2634,
+    "ocr_engine": "paddleocr"
+   },
+   {
+    "page": 2,
+    "source": "image_002.jpg",
+    "original_attachment": "Snipaste_2026-12-28_16-41-58",
+    "note": "source: image_002.jpg",
+    "textboxes": 50,
+    "text_chars": 768,
+    "shapes": 21,
+    "lines": 28,
+    "pictures": 20,
+    "native_editable": 100,
+    "picture_coverage": 0.2182,
+    "ocr_engine": "paddleocr"
+   },
+   {
+    "page": 3,
+    "source": "image_003.jpg",
+    "original_attachment": "Snipaste_2026-12-28_16-42-17",
+    "note": "source: image_003.jpg",
+    "textboxes": 68,
+    "text_chars": 572,
+    "shapes": 19,
+    "lines": 72,
+    "pictures": 24,
+    "native_editable": 160,
+    "picture_coverage": 0.1604,
+    "ocr_engine": "paddleocr"
+   }
+  ],
+  "publish_whitelist": "仅 output/20261230001/** 与 output/manifest.json；不得提交 .tmp/ 下诊断文件或任何凭据/模型权重",
+  "notes": "转换使用项目 feat/issue-3 集成的 image2editable fallback 分层重建引擎透明降级（上游 torch 与 SAM2/LAMA/GROUNDING_DINO 运行时缺失，未下载模型/未安装依赖）。PPTX 页数=3、顺序与附件一致、无整页原图背景（单页图片覆盖率 0.1604–0.2634）、每页均有原生文本框/形状/连接线。预览因无 LibreOffice 由 PIL 渲染最终 PPTX 对象，报告中已如实注明。"
+ }
+}

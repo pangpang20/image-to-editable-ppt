@@ -1,0 +1,5 @@
+TASK_TMPDIR=/root/grape-workspaces/github/pangpang20/image-to-editable-ppt/issues/5/coding/.tmp/t_4b16ee06690a
+SESSION_DIR=/root/grape-workspaces/github/pangpang20/image-to-editable-ppt/issues/5/coding/.tmp/t_4b16ee06690a
+GRAPE_SESSION_TMPDIR_SCOPE=workspace
+GRAPE_SESSION_TMPDIR_FALLBACK=1
+GRAPE_TASK_TMPDIR_ORIGINAL=/tmp/opencode/t_4b16ee06690a
