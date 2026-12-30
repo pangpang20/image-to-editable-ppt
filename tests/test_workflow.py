@@ -1,4 +1,5 @@
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -8,12 +9,16 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 
 
-def run_script(*args):
+def run_script(*args, env=None):
+    merged = dict(os.environ)
+    if env:
+        merged.update(env)
     return subprocess.run(
         [sys.executable, *args],
         cwd=ROOT,
         capture_output=True,
         text=True,
+        env=merged,
     )
 
 
@@ -163,6 +168,35 @@ class WorkflowTest(unittest.TestCase):
                 self.assertEqual(report["status"], "failed")
                 self.assertEqual(report["failure_stage"], stage)
                 self.assertIn(f"失败阶段：{stage}", payload["publish"]["reply_body"])
+
+    def test_workflow_cleans_temporary_directories(self):
+        for stage in ("", "qa"):
+            with self.subTest(stage=stage or "success"), tempfile.TemporaryDirectory() as tmp:
+                tmpdir = Path(tmp) / "tmpdir"
+                tmpdir.mkdir()
+                out = Path(tmp) / "out"
+                args = [
+                    "scripts/workflow.py",
+                    "run",
+                    "--dry-run",
+                    "--images",
+                    "tests/fixtures/images/page_a.png",
+                    "--issue",
+                    "1",
+                    "--date",
+                    "20261230",
+                    "--seq",
+                    "1",
+                    "--output-root",
+                    str(out),
+                    "--json-out",
+                ]
+                if stage:
+                    args += ["--fail-stage", stage]
+                proc = run_script(*args, env={"TMPDIR": str(tmpdir)})
+                self.assertEqual(proc.returncode, 0, proc.stderr)
+                leftovers = [p.name for p in tmpdir.iterdir() if p.name.startswith("workflow-")]
+                self.assertEqual(leftovers, [])
 
 
 if __name__ == "__main__":
