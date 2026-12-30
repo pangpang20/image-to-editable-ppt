@@ -62,6 +62,11 @@
 - [x] F5: qa 失败回环 convert 最多 2 次，失败路径统一归档报告并回复失败阶段/原因
 - [x] F6: 发布推送失败保留待推送提交，重试幂等且不重复提交
 - [x] F7: 复用任务目录时清理陈旧 originals/pptx/previews 并重建 manifest
+- [x] G1: 增量发布以本次完整本地白名单为保留集，保留 main 上既有白名单文件
+- [x] G2: 发布各失败分支独立回复原 Issue 失败阶段与原因，不依赖推送成功
+- [x] G3: 复用目录重建 manifest 时排除 manifest.json 自身，保证条目哈希与磁盘一致
+- [x] G4: 工作流回收构建、质检与示例临时目录
+- [x] G5: 发布路径前缀固定为 output，非 output 输出根仍落于白名单口径
 - [ ] 工作流门禁：已在 `docs/issue-1/ci-test.yml` 提供 CI 工作流草案；`.github/workflows/test.yml` 推送被 GitHub 拒绝（当前凭据缺少 `workflow` scope），待维护者/具备 `workflow` scope 的凭据启用后落位并设为必需检查
 - [x] 仓库指引：新增 `AGENTS.md` 汇总命令、不可信输入边界、测试与发布约束
 

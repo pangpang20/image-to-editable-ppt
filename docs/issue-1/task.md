@@ -57,6 +57,11 @@
 - [x] F5 qa 失败回环 convert 最多 2 次，失败统一归档并回复失败阶段/原因
 - [x] F6 推送失败保留待推送提交，重试幂等不重复提交
 - [x] F7 复用任务目录清理陈旧产物并重建 manifest
+- [x] G1 增量发布保留 main 既有白名单文件
+- [x] G2 发布失败分支独立回复原 Issue（不依赖推送成功）
+- [x] G3 归档 manifest 排除自身，复用后哈希与磁盘一致
+- [x] G4 回收工作流临时目录
+- [x] G5 发布前缀固定为 output
 - [ ] 新增 CI 工作流 `.github/workflows/test.yml`：草案见 `docs/issue-1/ci-test.yml`，待具备 `workflow` scope 的凭据/维护者落位；已新增仓库指引 `AGENTS.md`
 - Verify: `python3 -m unittest discover -s tests -p "test_*.py"`
 
