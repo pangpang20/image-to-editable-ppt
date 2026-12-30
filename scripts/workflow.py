@@ -3,6 +3,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -87,9 +88,10 @@ def _failure_result(
         archive_args += ["--date", date]
     if seq is not None:
         archive_args += ["--seq", str(seq)]
+    qa_tmp: tempfile.TemporaryDirectory[str] | None = None
     if qa_payload:
-        qa_dir = Path(tempfile.mkdtemp(prefix="workflow-qa-"))
-        qa_json = qa_dir / "qa.json"
+        qa_tmp = tempfile.TemporaryDirectory(prefix="workflow-qa-")
+        qa_json = Path(qa_tmp.name) / "qa.json"
         qa_json.write_text(json.dumps(qa_payload, ensure_ascii=False), encoding="utf-8")
         archive_args += ["--qa-report", str(qa_json)]
     for item in image_paths:
@@ -98,7 +100,11 @@ def _failure_result(
         archive_args += ["--preview", item]
     if pptx_path and Path(pptx_path).is_file():
         archive_args += ["--pptx", pptx_path]
-    rc, archived, stderr = _run("archive.py", archive_args)
+    try:
+        rc, archived, stderr = _run("archive.py", archive_args)
+    finally:
+        if qa_tmp is not None:
+            qa_tmp.cleanup()
     archive_dir = ""
     dir_name = ""
     if rc == 0 and archived.get("ok"):
@@ -485,20 +491,23 @@ def _pipeline(
             "publish": published,
         }
     finally:
-        pass
+        shutil.rmtree(build_dir, ignore_errors=True)
 
 
 def _default_scenarios(output_root: Path, repo: str) -> dict[str, Any]:
     sample_dir = Path(tempfile.mkdtemp(prefix="workflow-samples-"))
-    first = sample_dir / "sample_a.png"
-    second = sample_dir / "sample_b.png"
-    _make_sample_image(first, "SAMPLE A", "#1f77b4")
-    _make_sample_image(second, "SAMPLE B", "#d62728")
-    success = _pipeline(True, None, [str(first), str(second)], 1, None, None, output_root, "", repo)
-    success["name"] = "success"
-    failure = _pipeline(True, None, [str(second)], 2, None, None, output_root, "qa", repo)
-    failure["name"] = "failure"
-    return {"ok": True, "dry_run": True, "scenarios": [success, failure]}
+    try:
+        first = sample_dir / "sample_a.png"
+        second = sample_dir / "sample_b.png"
+        _make_sample_image(first, "SAMPLE A", "#1f77b4")
+        _make_sample_image(second, "SAMPLE B", "#d62728")
+        success = _pipeline(True, None, [str(first), str(second)], 1, None, None, output_root, "", repo)
+        success["name"] = "success"
+        failure = _pipeline(True, None, [str(second)], 2, None, None, output_root, "qa", repo)
+        failure["name"] = "failure"
+        return {"ok": True, "dry_run": True, "scenarios": [success, failure]}
+    finally:
+        shutil.rmtree(sample_dir, ignore_errors=True)
 
 
 def build_parser() -> argparse.ArgumentParser:
