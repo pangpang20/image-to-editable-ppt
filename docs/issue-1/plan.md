@@ -14,48 +14,48 @@
 ## Task List
 
 ### Phase 1: 基础与解析
-- [ ] Task 1: 解析 Issue 正文图片并保序校验附件
+- [x] Task 1: 解析 Issue 正文图片并保序校验附件
   - Acceptance: 顺序正确；无效附件非 0 且 stderr 含 `INVALID_ATTACHMENT`
   - Verify: `python3 -m unittest tests.test_parse_issue`
   - Files: `scripts/parse_issue.py`, `tests/test_parse_issue.py`, `tests/fixtures/*`
 
 ### Checkpoint: 解析
-- [ ] `parse_issue` 测试通过
+- [x] `parse_issue` 测试通过
 
 ### Phase 2: 组件与转换
-- [ ] Task 2: 集成上游组件与适配器
+- [x] Task 2: 集成上游组件与适配器
   - Acceptance: `components/image2editable/` 含固定版本源码、LICENSE、`UPSTREAM.md`；适配器提供 JSON 接口
   - Verify: `python3 -m unittest tests.test_component`
   - Files: `components/image2editable/**`, `tests/test_component.py`
-- [ ] Task 3: 图片转 PPTX 与多图合并
+- [x] Task 3: 图片转 PPTX 与多图合并
   - Acceptance: 单图 1 页、多图同序、禁止整图铺底
   - Verify: `python3 -m unittest tests.test_convert`
   - Files: `scripts/convert.py`, `tests/test_convert.py`
 
 ### Checkpoint: 转换
-- [ ] 单图/多图转换测试通过
+- [x] 单图/多图转换测试通过
 
 ### Phase 3: 质检、归档、发布与编排
-- [ ] Task 4: 质检与预览
+- [x] Task 4: 质检与预览
   - Acceptance: 正常文件 0 且含 `pages`；损坏文件非 0 并输出失败阶段
   - Verify: `python3 -m unittest tests.test_qa_check`
   - Files: `scripts/qa_check.py`, `tests/test_qa_check.py`
-- [ ] Task 5: 幂等归档
+- [x] Task 5: 幂等归档
   - Acceptance: 生成 `output/YYYYMMDDNNN/` 完整结构；重复执行同目录
   - Verify: `python3 -m unittest tests.test_archive`
   - Files: `scripts/archive.py`, `tests/test_archive.py`
-- [ ] Task 6: 发布计划与回复
+- [x] Task 6: 发布计划与回复
   - Acceptance: `--dry-run` 仅输出 `output/` 计划、不建 PR、无明文 Token
   - Verify: `python3 -m unittest tests.test_publish`
   - Files: `scripts/publish.py`, `tests/test_publish.py`
-- [ ] Task 7: 工作流编排与 Loop 资产
+- [x] Task 7: 工作流编排与 Loop 资产
   - Acceptance: `workflow.py --help` 0；`run --dry-run` 覆盖成败状态与失败阶段
   - Verify: `python3 -m unittest tests.test_workflow`
   - Files: `scripts/workflow.py`, `skills/issue-to-ppt/SKILL.md`, `agents/*`, `workflows/*`, `tests/test_workflow.py`
 
 ### Checkpoint: Complete
-- [ ] `python3 -m unittest discover -s tests -p "test_*.py"` 全部通过
-- [ ] 全部 Spec 验收命令实跑通过
+- [x] `python3 -m unittest discover -s tests -p "test_*.py"` 全部通过
+- [x] 全部 Spec 验收命令实跑通过
 
 ## Risks and Mitigations
 | Risk | Impact | Mitigation |
