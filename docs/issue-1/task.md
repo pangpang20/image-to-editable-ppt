@@ -49,6 +49,17 @@
 - Verify: `python3 -m unittest tests.test_workflow`
 - Files: `scripts/workflow.py`, `skills/issue-to-ppt/SKILL.md`, `agents/`, `workflows/`, `tests/test_workflow.py`
 
+## Task 8: PR #2 审查修复
+- [x] F1 发布只基于 `origin/main` 重建白名单提交，push 前校验 diff 路径
+- [x] F2 移除整图瓦片兜底，质检检查图片覆盖率并集与每页非图片可编辑元素
+- [x] F3 远程 URL 域名/公网 IP 白名单、逐跳重定向复验与跨域剥离 Authorization、本地路径可信根约束
+- [x] F4 支持无扩展名 GitHub 附件 URL（Content-Type + 魔数校验）
+- [x] F5 qa 失败回环 convert 最多 2 次，失败统一归档并回复失败阶段/原因
+- [x] F6 推送失败保留待推送提交，重试幂等不重复提交
+- [x] F7 复用任务目录清理陈旧产物并重建 manifest
+- [ ] 新增 CI 工作流 `.github/workflows/test.yml`：草案见 `docs/issue-1/ci-test.yml`，待具备 `workflow` scope 的凭据/维护者落位；已新增仓库指引 `AGENTS.md`
+- Verify: `python3 -m unittest discover -s tests -p "test_*.py"`
+
 ## Checkpoint: Complete
 - [x] `python3 -m unittest discover -s tests -p "test_*.py"` 全部通过
 - [x] Spec 验收命令逐条实跑通过
