@@ -89,6 +89,81 @@ class WorkflowTest(unittest.TestCase):
             self.assertEqual(payload["status"], "failed")
             self.assertEqual(payload["failure_stage"], "convert")
 
+    def test_qa_failure_retries_convert_twice_then_archives_failure_and_replies(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            proc = run_script(
+                "scripts/workflow.py",
+                "run",
+                "--dry-run",
+                "--images",
+                "tests/fixtures/images/page_a.png",
+                "--fail-stage",
+                "qa",
+                "--issue",
+                "1",
+                "--date",
+                "20261230",
+                "--seq",
+                "1",
+                "--output-root",
+                tmp,
+                "--repo",
+                "pangpang20/image-to-editable-ppt",
+                "--json-out",
+            )
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            payload = json.loads(proc.stdout)
+            self.assertEqual(payload["status"], "failed")
+            self.assertEqual(payload["failure_stage"], "qa")
+            events = payload["events"]
+            qa_retries = [e for e in events if e["stage"] == "qa" and e["status"] == "retry"]
+            self.assertEqual(len(qa_retries), 2)
+            converted_ok = [e for e in events if e["stage"] == "converted" and e["status"] == "ok"]
+            self.assertEqual(len(converted_ok), 3)
+            archive_dir = Path(payload["archive_dir"])
+            self.assertTrue(archive_dir.is_dir())
+            report = json.loads((archive_dir / "report.json").read_text(encoding="utf-8"))
+            self.assertEqual(report["status"], "failed")
+            self.assertEqual(report["failure_stage"], "qa")
+            self.assertIn("simulated qa failure", report["failure_reason"])
+            publish_payload = payload["publish"]
+            self.assertIn("失败阶段：qa", publish_payload["reply_body"])
+            self.assertIn("simulated qa failure", publish_payload["reply_body"])
+
+    def test_parse_and_publish_failures_archive_and_prepare_failure_reply(self):
+        for stage in ("parse", "publish"):
+            with self.subTest(stage=stage), tempfile.TemporaryDirectory() as tmp:
+                proc = run_script(
+                    "scripts/workflow.py",
+                    "run",
+                    "--dry-run",
+                    "--images",
+                    "tests/fixtures/images/page_a.png",
+                    "--fail-stage",
+                    stage,
+                    "--issue",
+                    "3",
+                    "--date",
+                    "20261230",
+                    "--seq",
+                    "2",
+                    "--output-root",
+                    tmp,
+                    "--repo",
+                    "pangpang20/image-to-editable-ppt",
+                    "--json-out",
+                )
+                self.assertEqual(proc.returncode, 0, proc.stderr)
+                payload = json.loads(proc.stdout)
+                self.assertEqual(payload["status"], "failed")
+                self.assertEqual(payload["failure_stage"], stage)
+                archive_dir = Path(payload["archive_dir"])
+                self.assertTrue(archive_dir.is_dir(), str(payload))
+                report = json.loads((archive_dir / "report.json").read_text(encoding="utf-8"))
+                self.assertEqual(report["status"], "failed")
+                self.assertEqual(report["failure_stage"], stage)
+                self.assertIn(f"失败阶段：{stage}", payload["publish"]["reply_body"])
+
 
 if __name__ == "__main__":
     unittest.main()
