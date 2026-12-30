@@ -13,6 +13,33 @@ from PIL import Image, ImageDraw
 from pptx import Presentation
 
 SLIDE_W_EMU_TOLERANCE = 0.02
+FULL_SLIDE_PICTURE_COVERAGE = 0.9
+
+
+def _union_area(rects: list[tuple[float, float, float, float]]) -> float:
+    if not rects:
+        return 0.0
+    xs = sorted({value for rect in rects for value in (rect[0], rect[2])})
+    total = 0.0
+    for index in range(len(xs) - 1):
+        x1 = xs[index]
+        x2 = xs[index + 1]
+        if x2 <= x1:
+            continue
+        intervals = sorted((rect[1], rect[3]) for rect in rects if rect[0] <= x1 and rect[2] >= x2)
+        if not intervals:
+            continue
+        union_y = 0.0
+        current_start, current_end = intervals[0]
+        for start, end in intervals[1:]:
+            if start > current_end:
+                union_y += current_end - current_start
+                current_start, current_end = start, end
+            else:
+                current_end = max(current_end, end)
+        union_y += current_end - current_start
+        total += (x2 - x1) * union_y
+    return total
 
 
 def _failure(pptx: str, stage: str, reason: str, pages: int = 0) -> dict[str, Any]:
@@ -128,9 +155,12 @@ def check_pptx(path: str, expected_pages: int | None, preview_dir: str | None) -
         result["checks"] = checks
         return result
     content_issues: list[str] = []
-    editable_count = 0
+    non_picture_count = 0
+    picture_count = 0
+    picture_coverages: list[dict[str, Any]] = []
     slide_width = prs.slide_width or 1
     slide_height = prs.slide_height or 1
+    slide_area = float(slide_width * slide_height)
     overflow: list[dict[str, Any]] = []
     sw_in = slide_width / 914400.0
     sh_in = slide_height / 914400.0
@@ -139,12 +169,22 @@ def check_pptx(path: str, expected_pages: int | None, preview_dir: str | None) -
         if not shapes:
             content_issues.append(f"slide {index} has no shapes")
             continue
+        slide_non_picture = 0
+        picture_rects: list[tuple[float, float, float, float]] = []
         for shape in shapes:
             shape_type = getattr(shape, "shape_type", None)
             is_picture = shape_type == 13
-            full_slide_pic = is_picture and shape.width >= slide_width * 0.95 and shape.height >= slide_height * 0.95
-            if not full_slide_pic:
-                editable_count += 1
+            if is_picture:
+                picture_count += 1
+                left_px = max(0.0, float(shape.left))
+                top_px = max(0.0, float(shape.top))
+                right_px = min(float(slide_width), float(shape.left + shape.width))
+                bottom_px = min(float(slide_height), float(shape.top + shape.height))
+                if right_px > left_px and bottom_px > top_px:
+                    picture_rects.append((left_px, top_px, right_px, bottom_px))
+            else:
+                non_picture_count += 1
+                slide_non_picture += 1
             left_in = shape.left / 914400.0
             top_in = shape.top / 914400.0
             right_in = (shape.left + shape.width) / 914400.0
@@ -162,9 +202,18 @@ def check_pptx(path: str, expected_pages: int | None, preview_dir: str | None) -
                         "bbox_in": [round(left_in, 3), round(top_in, 3), round(right_in, 3), round(bottom_in, 3)],
                     }
                 )
-    if editable_count == 0:
-        content_issues.append("no editable elements found (full-slide image only)")
-    checks["content"] = {"issues": content_issues, "editable_elements": editable_count}
+        coverage = _union_area(picture_rects) / slide_area if slide_area > 0 else 0.0
+        picture_coverages.append({"slide": index, "coverage": round(coverage, 4), "pictures": len(picture_rects)})
+        if coverage >= FULL_SLIDE_PICTURE_COVERAGE:
+            content_issues.append(f"slide {index} picture coverage {coverage:.2f} >= {FULL_SLIDE_PICTURE_COVERAGE:.2f} (full-slide image coverage)")
+        if slide_non_picture == 0:
+            content_issues.append(f"slide {index} has no non-picture editable elements")
+    checks["content"] = {
+        "issues": content_issues,
+        "editable_elements": non_picture_count,
+        "picture_elements": picture_count,
+        "picture_coverage": picture_coverages,
+    }
     checks["overflow"] = overflow
     if content_issues:
         result = _failure(path, "content", "; ".join(content_issues), pages=pages)

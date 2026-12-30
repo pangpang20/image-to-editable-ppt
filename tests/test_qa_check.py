@@ -5,6 +5,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from pptx import Presentation
+from pptx.util import Inches
+
 ROOT = Path(__file__).resolve().parent.parent
 
 
@@ -61,6 +64,60 @@ class QaCheckTest(unittest.TestCase):
         self.assertNotEqual(proc.returncode, 0)
         payload = json.loads(proc.stdout)
         self.assertEqual(payload["failure_stage"], "pages")
+
+    def test_full_slide_picture_tiles_fail_content_check(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            prs = Presentation()
+            slide = prs.slides.add_slide(prs.slide_layouts[6])
+            image = ROOT / "tests" / "fixtures" / "images" / "page_a.png"
+            half_w = prs.slide_width // 2
+            half_h = prs.slide_height // 2
+            for row in range(2):
+                for col in range(2):
+                    slide.shapes.add_picture(
+                        str(image),
+                        col * half_w,
+                        row * half_h,
+                        half_w,
+                        half_h,
+                    )
+            pptx_path = Path(tmp) / "tiles.pptx"
+            prs.save(str(pptx_path))
+            proc = run_script(
+                "scripts/qa_check.py",
+                "--pptx",
+                str(pptx_path),
+                "--preview-dir",
+                str(Path(tmp) / "previews"),
+                "--json-out",
+            )
+            self.assertNotEqual(proc.returncode, 0)
+            payload = json.loads(proc.stdout)
+            self.assertEqual(payload["failure_stage"], "content")
+            issues = " ".join(payload["checks"]["content"]["issues"])
+            self.assertIn("picture coverage", issues)
+            self.assertIn("no non-picture editable elements", issues)
+
+    def test_small_picture_without_editable_shapes_fails(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            prs = Presentation()
+            slide = prs.slides.add_slide(prs.slide_layouts[6])
+            image = ROOT / "tests" / "fixtures" / "images" / "page_a.png"
+            slide.shapes.add_picture(str(image), Inches(0.5), Inches(0.5), width=Inches(2), height=Inches(1.5))
+            pptx_path = Path(tmp) / "picture-only.pptx"
+            prs.save(str(pptx_path))
+            proc = run_script(
+                "scripts/qa_check.py",
+                "--pptx",
+                str(pptx_path),
+                "--preview-dir",
+                str(Path(tmp) / "previews"),
+                "--json-out",
+            )
+            self.assertNotEqual(proc.returncode, 0)
+            payload = json.loads(proc.stdout)
+            self.assertEqual(payload["failure_stage"], "content")
+            self.assertIn("no non-picture editable elements", " ".join(payload["checks"]["content"]["issues"]))
 
 
 if __name__ == "__main__":

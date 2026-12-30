@@ -90,6 +90,45 @@ class ConvertTest(unittest.TestCase):
             self.assertNotEqual(proc.returncode, 0)
             self.assertIn("CONVERT_FAILED", proc.stderr)
 
+    def test_solid_color_image_uses_native_background_and_passes_qa(self):
+        from PIL import Image
+
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp) / "solid.png"
+            Image.new("RGB", (1280, 720), "#3366cc").save(source)
+            out = Path(tmp) / "solid.pptx"
+            proc = run_script(
+                "scripts/convert.py",
+                "--images",
+                str(source),
+                "--output",
+                str(out),
+                "--json-out",
+            )
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            payload = json.loads(proc.stdout)
+            self.assertEqual(payload["pages"], 1)
+            prs = Presentation(str(out))
+            shapes = list(prs.slides[0].shapes)
+            pictures = [shape for shape in shapes if shape.shape_type == 13]
+            editable = [shape for shape in shapes if shape.shape_type != 13]
+            self.assertEqual(pictures, [])
+            self.assertGreaterEqual(len(editable), 1)
+            qa = run_script(
+                "scripts/qa_check.py",
+                "--pptx",
+                str(out),
+                "--expected-pages",
+                "1",
+                "--preview-dir",
+                str(Path(tmp) / "previews"),
+                "--json-out",
+            )
+            self.assertEqual(qa.returncode, 0, qa.stderr)
+            qa_payload = json.loads(qa.stdout)
+            self.assertTrue(qa_payload["ok"])
+            self.assertEqual(qa_payload["checks"]["content"]["picture_elements"], 0)
+
 
 if __name__ == "__main__":
     unittest.main()

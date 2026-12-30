@@ -5,7 +5,7 @@ import math
 from pathlib import Path
 from typing import Any
 
-from PIL import Image, ImageDraw
+from PIL import Image
 from pptx import Presentation
 from pptx.dml.color import RGBColor
 from pptx.enum.shapes import MSO_SHAPE
@@ -168,22 +168,9 @@ def _try_ocr(image: Image.Image, placement: tuple[float, float, float, float], s
     return added > 0, added
 
 
-def _add_tiles(slide: Any, path: Path, image: Image.Image, placement: tuple[float, float, float, float]) -> int:
-    img_w, img_h = image.size
-    cols, rows = 2, 2
-    count = 0
-    for row in range(rows):
-        for col in range(cols):
-            x1 = int(col * img_w / cols)
-            x2 = int((col + 1) * img_w / cols)
-            y1 = int(row * img_h / rows)
-            y2 = int((row + 1) * img_h / rows)
-            if x2 <= x1 or y2 <= y1:
-                continue
-            crop = image.crop((x1, y1, x2, y2))
-            _add_picture(slide, path, (x1, y1, x2, y2), (img_w, img_h), placement, crop=crop)
-            count += 1
-    return count
+def _add_background(slide: Any, color: tuple[int, int, int], image_size: tuple[int, int], placement: tuple[float, float, float, float]) -> None:
+    img_w, img_h = image_size
+    _add_shape(slide, MSO_SHAPE.RECTANGLE, color, (0, 0, img_w, img_h), image_size, placement)
 
 
 def convert_images(images: list[str], output: str) -> dict[str, Any]:
@@ -237,8 +224,11 @@ def convert_images(images: list[str], output: str) -> dict[str, Any]:
         usable = [c for c in comps if not _is_full(c, sw, sh)]
         slide_elements = 0
         if not usable:
-            slide_elements += _add_tiles(slide, path, image, placement)
-            elements.append({"image": path.name, "mode": "tiles", "elements": slide_elements})
+            if any(any(row) for row in mask):
+                raise ValueError(f"no editable components found in {path.name}; full-slide picture fallback is not allowed")
+            _add_background(slide, bg, (img_w, img_h), placement)
+            slide_elements += 1
+            elements.append({"image": path.name, "kind": "native_background", "bbox": [0, 0, img_w, img_h]})
         else:
             for comp in usable:
                 x1 = int(math.floor(comp["minx"] / scale))
