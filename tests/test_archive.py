@@ -1,3 +1,4 @@
+import hashlib
 import json
 import subprocess
 import sys
@@ -172,6 +173,35 @@ class ArchiveTest(unittest.TestCase):
             paths = [entry["path"] for entry in manifest["files"]]
             self.assertFalse(any("page_b" in path for path in paths))
             self.assertIn("originals/page_a.png", paths)
+
+    def test_manifest_hashes_match_disk_on_reuse(self):
+        page_a = "tests/fixtures/images/page_a.png"
+        with tempfile.TemporaryDirectory() as tmp:
+            args = [
+                "scripts/archive.py",
+                "--issue",
+                "1",
+                "--date",
+                "20261230",
+                "--seq",
+                "1",
+                "--output-root",
+                tmp,
+                "--original",
+                page_a,
+                "--json-out",
+            ]
+            first = run_script(*args)
+            self.assertEqual(first.returncode, 0, first.stderr)
+            task_dir = Path(json.loads(first.stdout)["dir"])
+            second = run_script(*args)
+            self.assertEqual(second.returncode, 0, second.stderr)
+            manifest = json.loads((task_dir / "manifest.json").read_text(encoding="utf-8"))
+            paths = [entry["path"] for entry in manifest["files"]]
+            self.assertNotIn("manifest.json", paths)
+            for entry in manifest["files"]:
+                digest = hashlib.sha256((task_dir / entry["path"]).read_bytes()).hexdigest()
+                self.assertEqual(entry["sha256"], digest, entry["path"])
 
 
 if __name__ == "__main__":
