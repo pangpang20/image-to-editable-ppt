@@ -1,0 +1,2 @@
+# Install the repository runtime first: pip install -e ".[psd]"
+aspose-psd>=26.5.0

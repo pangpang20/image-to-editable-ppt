@@ -1,0 +1,157 @@
+{
+ "engine": "fallback (components/image2editable/fallback.py, layered reconstruction)",
+ "ocr_engine": "paddleocr",
+ "degraded": true,
+ "missing_models": [
+  "SAM2_MODEL",
+  "LAMA_MODEL",
+  "GROUNDING_DINO_MODEL"
+ ],
+ "env_check": {
+  "ok": true,
+  "python": {
+   "version": "3.12.14",
+   "executable": "/root/grape/.venv/bin/python3"
+  },
+  "dependencies": {
+   "python-pptx": "1.0.2",
+   "Pillow": "13.0.0",
+   "torch": null,
+   "pypdfium2": "5.14.0"
+  },
+  "tools": {
+   "tesseract": false,
+   "soffice": false
+  },
+  "models": {
+   "SAM2_MODEL": {
+    "env_set": false,
+    "path": "",
+    "exists": false
+   },
+   "LAMA_MODEL": {
+    "env_set": false,
+    "path": "",
+    "exists": false
+   },
+   "GROUNDING_DINO_MODEL": {
+    "env_set": false,
+    "path": "",
+    "exists": false
+   }
+  },
+  "missing_models": [
+   "SAM2_MODEL",
+   "LAMA_MODEL",
+   "GROUNDING_DINO_MODEL"
+  ],
+  "upstream": {
+   "source_present": true,
+   "component_path": "/root/grape-workspaces/github/pangpang20/image-to-editable-ppt/issues/5/coding/.tmp/engine/components/image2editable",
+   "ready": false,
+   "reasons": [
+    "torch_missing",
+    "runtime_models_missing:SAM2_MODEL,LAMA_MODEL,GROUNDING_DINO_MODEL"
+   ]
+  },
+  "upstream_ready": false,
+  "preview_renderer": "fallback_structural",
+  "degraded": true,
+  "warnings": [
+   "torch_missing",
+   "runtime_models_missing:SAM2_MODEL,LAMA_MODEL,GROUNDING_DINO_MODEL",
+   "preview_degraded:libreoffice_missing"
+  ],
+  "note": "upstream image2editable runtime is not ready; missing models/dependencies are reported as-is"
+ },
+ "preview_note": "环境未安装 LibreOffice，预览由 PIL 基于最终 PPTX 对象渲染（结构+外观近似），QA 结果中 renderer=pil_pptx_layered。",
+ "order_check": {
+  "ok": true,
+  "expected": [
+   "source: image_001.jpg",
+   "source: image_002.jpg",
+   "source: image_003.jpg"
+  ],
+  "actual": [
+   "source: image_001.jpg",
+   "source: image_002.jpg",
+   "source: image_003.jpg"
+  ]
+ },
+ "slide_stats": [
+  {
+   "page": 1,
+   "source": "image_001.jpg",
+   "original_attachment": "Snipaste_2026-12-28_16-41-44",
+   "note": "source: image_001.jpg",
+   "textboxes": 18,
+   "text_chars": 138,
+   "shapes": 28,
+   "lines": 32,
+   "pictures": 24,
+   "native_editable": 79,
+   "picture_coverage": 0.2634,
+   "ocr_engine": "paddleocr"
+  },
+  {
+   "page": 2,
+   "source": "image_002.jpg",
+   "original_attachment": "Snipaste_2026-12-28_16-41-58",
+   "note": "source: image_002.jpg",
+   "textboxes": 50,
+   "text_chars": 768,
+   "shapes": 21,
+   "lines": 28,
+   "pictures": 20,
+   "native_editable": 100,
+   "picture_coverage": 0.2182,
+   "ocr_engine": "paddleocr"
+  },
+  {
+   "page": 3,
+   "source": "image_003.jpg",
+   "original_attachment": "Snipaste_2026-12-28_16-42-17",
+   "note": "source: image_003.jpg",
+   "textboxes": 68,
+   "text_chars": 572,
+   "shapes": 19,
+   "lines": 72,
+   "pictures": 24,
+   "native_editable": 160,
+   "picture_coverage": 0.1604,
+   "ocr_engine": "paddleocr"
+  }
+ ],
+ "extra_sections": [
+  {
+   "heading": "执行与顺序校验",
+   "lines": [
+    "- 输入顺序：image_001.jpg（附件 Snipaste_2026-12-28_16-41-44）→ image_002.jpg（附件 Snipaste_2026-12-28_16-41-58）→ image_003.jpg（附件 Snipaste_2026-12-28_16-42-17）",
+    "- PPTX 页数：3 页（期望 3 页）；逐页备注标记与输入顺序一致：通过",
+    "- 逐页备注：['source: image_001.jpg', 'source: image_002.jpg', 'source: image_003.jpg']",
+    "- 整页原图检查：每页图片元素覆盖率均远低于 0.9 阈值（见下表），且每页均包含原生文本框、形状与线条，未以整页原图冒充可编辑页面。",
+    "- 边界检查：所有形状坐标均位于 13.333×7.5 英寸幻灯片范围内，无溢出。"
+   ]
+  },
+  {
+   "heading": "逐页元素统计",
+   "lines": [
+    "| 页码 | 对应输入 | 附件原始名称 | 页备注顺序标记 | 原生文本框 | 文本字符数 | 原生形状(含渐变面板) | 原生线条 | 独立图片部件 | 图片覆盖率 |",
+    "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+    "| 1 | image_001.jpg | Snipaste_2026-12-28_16-41-44 | source: image_001.jpg | 18 | 138 | 28 | 32 | 24 | 0.2634 |",
+    "| 2 | image_002.jpg | Snipaste_2026-12-28_16-41-58 | source: image_002.jpg | 50 | 768 | 21 | 28 | 20 | 0.2182 |",
+    "| 3 | image_003.jpg | Snipaste_2026-12-28_16-42-17 | source: image_003.jpg | 68 | 572 | 19 | 72 | 24 | 0.1604 |"
+   ]
+  },
+  {
+   "heading": "降级说明与限制",
+   "lines": [
+    "- 转换引擎：项目内置 image2editable 官方链路环境未就绪，按设计降级为 fallback 分层重建引擎（OCR 文本层 + 平涂色块/渐变面板原生形状层 + 线条连接符层 + 残留复杂图形独立图片层 + 原生文本框层），未安装/下载任何模型或依赖。",
+    "- 上游缺失原因：torch 未安装（torch_missing）；SAM2_MODEL / LAMA_MODEL / GROUNDING_DINO_MODEL 未配置（runtime_models_missing）；tesseract、LibreOffice 未安装。",
+    "- OCR：使用环境已缓存的 PaddleOCR PP-OCRv4 中文模型（双通道：默认分辨率 + 高分辨率低阈值，合并去重）；极少数极小/艺术字或图表刻度识别置信度不足已过滤或保留在局部图片部件中，长篇正文/政策/表格文本已转为原生文本框。",
+    "- 独立图片部件仅覆盖无法合理矢量化的局部复杂图形（头像、图标、复杂插图、渐变/阴影卡片底图、图表图形等），每页覆盖率约 16.0%–26.3%，且仍有大量原生可编辑元素（339 个非图片元素，68 个独立图片部件）。",
+    "- 页面预览：环境无 LibreOffice，预览图由质检脚本以 PIL 基于最终 PPTX 实际对象（背景/渐变/形状/连接符/图片/文本框）逐页渲染，QA 报告中 renderer=pil_pptx_layered，并如实记录 libreoffice_unavailable 告警。"
+   ]
+  }
+ ]
+}
