@@ -7,7 +7,7 @@
   "failure_stage": "",
   "failure_reason": "",
   "created_at": "2026-12-30T22:31:54+08:00",
-  "updated_at": "2026-12-30T22:31:54+08:00",
+  "updated_at": "2026-12-31T10:29:50+08:00",
   "inputs": [
     {
       "index": 1,
@@ -27,28 +27,28 @@
     }
   ],
   "result_pptx": {
-    "original_name": "result.pptx",
+    "original_name": "deck.pptx",
     "path": "result.pptx",
-    "sha256": "16b77e8df661f74f90b9660a4ee8e32343e06b8e5c7413ca172bbefec6b7b5a5",
-    "bytes": 966654
+    "sha256": "5d9e7d80fc713e69759601890de016d7098284d1ea29825b1561d48481b426c1",
+    "bytes": 220535
   },
   "previews": [
     {
-      "name": "slide_001.png",
-      "path": "preview/slide_001.png",
-      "sha256": "d9d306c19620eaf9793a9ee920435ffd0e718c7512731c168accce4b5d81efb8",
-      "bytes": 474787
+      "name": "preview-001.png",
+      "path": "preview/preview-001.png",
+      "sha256": "ac8ba144855bac8826e557c2ea2fba7040ae2a2be0a5b714b581d1cf8a70c587",
+      "bytes": 16316
     },
     {
-      "name": "slide_002.png",
-      "path": "preview/slide_002.png",
-      "sha256": "2919d2d44bc2b00202a241ec17f64ccc53c9258f20062c81726bfc784f560380",
-      "bytes": 400542
+      "name": "preview-002.png",
+      "path": "preview/preview-002.png",
+      "sha256": "43c3a2b8b4c991eaa91c0c2b5530be74e98f579d1354662b592f6e169c27267a",
+      "bytes": 23551
     }
   ],
   "qa": {
     "ok": true,
-    "pptx": "/root/grape-workspaces/github/pangpang20/image-to-editable-ppt/issues/6/coding/.tmp/build/result.pptx",
+    "pptx": "/tmp/opencode/t_99282fe4eef2/workflow-u7leoipz/deck.pptx",
     "pages": 2,
     "failure_stage": "",
     "reason": "",
@@ -57,24 +57,25 @@
       "pages": 2,
       "content": {
         "issues": [],
-        "editable_elements": 25,
-        "picture_elements": 33,
+        "editable_elements": 110,
+        "text_elements": 104,
+        "picture_elements": 17,
         "picture_coverage": [
           {
             "slide": 1,
-            "coverage": 0.4524,
-            "pictures": 13
+            "coverage": 0.1707,
+            "pictures": 6
           },
           {
             "slide": 2,
-            "coverage": 0.3436,
-            "pictures": 20
+            "coverage": 0.1067,
+            "pictures": 11
           }
         ]
       },
       "overflow": [],
       "preview": {
-        "renderer": "python-pptx+pillow_composite (LibreOffice 不可用)",
+        "renderer": "fallback_structural",
         "count": 2,
         "warnings": [
           "preview_degraded:fallback_structural"
@@ -82,10 +83,10 @@
       }
     },
     "previews": [
-      "preview/slide_001.png",
-      "preview/slide_002.png"
+      "/tmp/opencode/t_99282fe4eef2/workflow-u7leoipz/previews/preview-001.png",
+      "/tmp/opencode/t_99282fe4eef2/workflow-u7leoipz/previews/preview-002.png"
     ],
-    "preview_renderer": "python-pptx+pillow_composite (LibreOffice 不可用)",
+    "preview_renderer": "fallback_structural",
     "warnings": [
       "preview_degraded:fallback_structural"
     ]
@@ -179,22 +180,10 @@
       "LAMA_MODEL",
       "GROUNDING_DINO_MODEL"
     ],
-    "degraded_reason": [
-      "torch_missing",
-      "ocr_missing",
-      "runtime_models_missing:SAM2_MODEL,LAMA_MODEL,GROUNDING_DINO_MODEL"
-    ],
-    "upstream_version": "v0.2.0",
-    "upstream_commit": "1a2ee66f99a534de2a88bb44d9358154748045ce",
-    "convert_elements_summary": {
-      "total": 60,
-      "kinds": {
-        "native_rectangle": 25,
-        "ocr": 2,
-        "picture_component": 33
-      }
-    },
-    "preview_note": "LibreOffice/pypdfium2 不可用，使用 python-pptx+Pillow 基于 PPTX 对象合成页面预览（renderer=python-pptx+pillow_composite）；QA 结构与覆盖检查由 scripts/qa_check.py 完成。"
+    "upstream_version": null,
+    "upstream_commit": null,
+    "ocr_engine": "rapidocr",
+    "text_elements": 104
   },
   "files": [
     {
@@ -208,24 +197,24 @@
       "bytes": 540920
     },
     {
-      "path": "preview/slide_001.png",
-      "sha256": "d9d306c19620eaf9793a9ee920435ffd0e718c7512731c168accce4b5d81efb8",
-      "bytes": 474787
+      "path": "preview/preview-001.png",
+      "sha256": "ac8ba144855bac8826e557c2ea2fba7040ae2a2be0a5b714b581d1cf8a70c587",
+      "bytes": 16316
     },
     {
-      "path": "preview/slide_002.png",
-      "sha256": "2919d2d44bc2b00202a241ec17f64ccc53c9258f20062c81726bfc784f560380",
-      "bytes": 400542
+      "path": "preview/preview-002.png",
+      "sha256": "43c3a2b8b4c991eaa91c0c2b5530be74e98f579d1354662b592f6e169c27267a",
+      "bytes": 23551
     },
     {
       "path": "report.md",
-      "sha256": "abbf9015533bb857aa28bd074cd296c63531adbeeeade15057cd0bbcd9b1e21d",
-      "bytes": 2586
+      "sha256": "7f0155efc02d29f45e32ededf6947329e81d65d932ad51fde70b0795f45adbba",
+      "bytes": 1508
     },
     {
       "path": "result.pptx",
-      "sha256": "16b77e8df661f74f90b9660a4ee8e32343e06b8e5c7413ca172bbefec6b7b5a5",
-      "bytes": 966654
+      "sha256": "5d9e7d80fc713e69759601890de016d7098284d1ea29825b1561d48481b426c1",
+      "bytes": 220535
     }
   ],
   "manifest_version": 1,
