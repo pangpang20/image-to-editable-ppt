@@ -129,6 +129,51 @@ class ConvertTest(unittest.TestCase):
             self.assertTrue(qa_payload["ok"])
             self.assertEqual(qa_payload["checks"]["content"]["picture_elements"], 0)
 
+    def test_detailed_region_kept_as_picture_not_solid_rectangle(self):
+        from PIL import Image, ImageDraw
+
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp) / "stripes.png"
+            image = Image.new("RGB", (800, 450), "white")
+            draw = ImageDraw.Draw(image)
+            for index, x in enumerate(range(200, 400, 10)):
+                color = (200, 30, 30) if index % 2 == 0 else (30, 30, 200)
+                draw.rectangle([x, 120, x + 9, 240], fill=color)
+            image.save(source)
+            out = Path(tmp) / "stripes.pptx"
+            proc = run_script(
+                "scripts/convert.py",
+                "--images",
+                str(source),
+                "--output",
+                str(out),
+                "--json-out",
+            )
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            payload = json.loads(proc.stdout)
+            elements = [
+                element for element in payload["elements"] if element.get("kind") and "bbox" in element
+            ]
+            overlaps_region = [
+                element
+                for element in elements
+                if element["bbox"][0] < 400
+                and element["bbox"][2] > 200
+                and element["bbox"][1] < 240
+                and element["bbox"][3] > 120
+            ]
+            self.assertTrue(
+                [element for element in overlaps_region if element["kind"] == "picture_component"]
+            )
+            self.assertEqual(
+                [
+                    element
+                    for element in overlaps_region
+                    if element["kind"] in ("native_rectangle", "native_oval")
+                ],
+                [],
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

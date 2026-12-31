@@ -6,6 +6,7 @@ import unittest
 from pathlib import Path
 
 from pptx import Presentation
+from pptx.enum.shapes import MSO_SHAPE
 from pptx.util import Inches
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -118,6 +119,36 @@ class QaCheckTest(unittest.TestCase):
             payload = json.loads(proc.stdout)
             self.assertEqual(payload["failure_stage"], "content")
             self.assertIn("no non-picture editable elements", " ".join(payload["checks"]["content"]["issues"]))
+
+    def test_picture_components_without_native_text_fail_content_check(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            prs = Presentation()
+            slide = prs.slides.add_slide(prs.slide_layouts[6])
+            image = ROOT / "tests" / "fixtures" / "images" / "page_a.png"
+            slide.shapes.add_picture(
+                str(image), Inches(0.5), Inches(0.5), width=Inches(2), height=Inches(1.5)
+            )
+            slide.shapes.add_shape(
+                MSO_SHAPE.RECTANGLE, Inches(4), Inches(4), Inches(1), Inches(1)
+            )
+            pptx_path = Path(tmp) / "picture-no-text.pptx"
+            prs.save(str(pptx_path))
+            proc = run_script(
+                "scripts/qa_check.py",
+                "--pptx",
+                str(pptx_path),
+                "--preview-dir",
+                str(Path(tmp) / "previews"),
+                "--json-out",
+            )
+            self.assertNotEqual(proc.returncode, 0)
+            payload = json.loads(proc.stdout)
+            self.assertEqual(payload["failure_stage"], "content")
+            self.assertEqual(payload["checks"]["content"]["text_elements"], 0)
+            self.assertIn(
+                "no native text boxes with text",
+                " ".join(payload["checks"]["content"]["issues"]),
+            )
 
 
 if __name__ == "__main__":
